@@ -1,0 +1,2029 @@
+<!DOCTYPE html>
+<html class="light" lang="es">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>TaskFlow — Gestión de Tareas</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<!-- FIX: un solo link para todas las fuentes (eliminado el duplicado de Material Symbols) -->
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif:wght@400;700&family=Inter:wght@400;500;600&family=Public+Sans:wght@400;600;700&family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+tailwind.config = {
+  darkMode: "class",
+  theme: {
+    extend: {
+      colors: {
+        "surface-container-high":     "#e9e8e9",
+        "primary-container":          "#3366cc",
+        "error":                      "#ba1a1a",
+        "surface-container-low":      "#f5f3f4",
+        "secondary-fixed-dim":        "#c2c7cc",
+        "primary-fixed":              "#d9e2ff",
+        "on-tertiary-container":      "#4a3f00",
+        "secondary-container":        "#dfe3e8",
+        "on-primary-fixed-variant":   "#00419d",
+        "on-primary-container":       "#e7ebff",
+        "tertiary-fixed":             "#f9e37a",
+        "on-secondary-fixed-variant": "#42474b",
+        "on-secondary-container":     "#606569",
+        "inverse-primary":            "#b1c5ff",
+        "surface-variant":            "#e3e2e3",
+        "on-tertiary-fixed-variant":  "#524600",
+        "on-primary":                 "#ffffff",
+        "on-background":              "#1b1c1d",
+        "inverse-on-surface":         "#f2f0f1",
+        "surface-bright":             "#faf9fa",
+        "outline":                    "#737784",
+        "tertiary-fixed-dim":         "#dcc661",
+        "secondary-fixed":            "#dfe3e8",
+        "on-surface":                 "#1b1c1d",
+        "surface-tint":               "#2259bf",
+        "on-tertiary-fixed":          "#211b00",
+        "background":                 "#faf9fa",
+        "on-error-container":         "#93000a",
+        "surface-container":          "#efedee",
+        "secondary":                  "#5a5f63",
+        "on-surface-variant":         "#434653",
+        "on-secondary":               "#ffffff",
+        "on-primary-fixed":           "#001946",
+        "surface":                    "#faf9fa",
+        "surface-container-highest":  "#e3e2e3",
+        "outline-variant":            "#c3c6d5",
+        "on-secondary-fixed":         "#171c20",
+        "on-tertiary":                "#ffffff",
+        "tertiary-container":         "#bfab49",
+        "tertiary":                   "#6d5e00",
+        "error-container":            "#ffdad6",
+        "on-error":                   "#ffffff",
+        "surface-container-lowest":   "#ffffff",
+        "surface-dim":                "#dbdadb",
+        "primary-fixed-dim":          "#b1c5ff",
+        "inverse-surface":            "#303031",
+        "primary":                    "#094cb2"
+      },
+      borderRadius: {
+        "DEFAULT": "0.125rem",
+        "lg":      "0.25rem",
+        "xl":      "0.5rem",
+        "full":    "0.75rem"
+      },
+      fontFamily: {
+        "headline": ["Noto Serif"],
+        "display":  ["Noto Serif"],
+        "body":     ["Inter"],
+        "label":    ["Public Sans"]
+      }
+    }
+  }
+}
+</script>
+<style>
+  .material-symbols-outlined {
+    font-variation-settings: 'FILL' 0,'wght' 400,'GRAD' 0,'opsz' 24;
+    vertical-align: middle;
+  }
+  body { font-family: 'Inter', sans-serif; }
+  .font-headline { font-family: 'Noto Serif', serif; }
+  .font-label    { font-family: 'Public Sans', sans-serif; }
+
+  /* FIX: Navegación por secciones */
+  .section-page          { display: none; }
+  .section-page.active   { display: block; }
+
+  /* FIX: Modales con overlay propio */
+  .modal-overlay       { display: none; position: fixed; inset: 0; z-index: 100;
+                          background: rgba(0,0,0,0.45);
+                          align-items: center; justify-content: center; }
+  .modal-overlay.open  { display: flex; }
+
+  /* FIX: Sidebar mobile colapsable */
+  #sidebar { transition: transform 0.25s ease; }
+  #sidebar-overlay { display: none; position: fixed; inset: 0; z-index: 40; background: rgba(0,0,0,0.3); }
+  body.sidebar-open #sidebar         { transform: translateX(0); }
+  body.sidebar-open #sidebar-overlay { display: block; }
+
+  /* Scrollbar sutil para feed de actividad */
+  .scroll-thin::-webkit-scrollbar { width: 4px; }
+  .scroll-thin::-webkit-scrollbar-track  { background: transparent; }
+  .scroll-thin::-webkit-scrollbar-thumb  { background: #c3c6d5; border-radius: 4px; }
+</style>
+</head>
+<body class="bg-background text-on-surface flex min-h-screen">
+
+<style>
+/* ═══════════════════════════════
+   LOGIN SCREEN  (adapted from Login.jsx + Login.css — frontendjoe Login6)
+   Background: concentric rings in TaskFlow blue palette
+═══════════════════════════════ */
+#login-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgb(3 7 22);
+  transition: opacity 0.5s ease;
+}
+#login-screen.hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+
+#login-canvas {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+}
+
+/* Card — TaskFlow blue glass, matching ring palette */
+.login-card {
+  position: relative;
+  z-index: 2;
+  background: radial-gradient(
+    ellipse at 50% 0%,
+    rgb(9 50 120 / 0.48),
+    rgb(3 7 22 / 0.55)
+  );
+  border: 1px solid rgb(9 76 178 / 0.28);
+  box-shadow:
+    inset 0 1px 0 rgb(100 160 255 / 0.12),
+    0 48px 96px -24px rgb(0 0 0 / 0.85),
+    0 0 0 0.5px rgb(9 76 178 / 0.1);
+  backdrop-filter: blur(28px) saturate(160%);
+  border-radius: 48px;
+  padding: 64px 40px 52px;
+  width: min(360px, 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+/* Logo */
+.login-card .login-logo {
+  width: 48px;
+  height: 48px;
+  background: linear-gradient(135deg, #1a5fd4, #094cb2);
+  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 0 16px;
+  box-shadow: 0 8px 24px -4px rgb(9 76 178 / 0.55);
+}
+.login-card .login-logo span {
+  font-size: 24px;
+  color: #fff;
+}
+
+/* h2 */
+.login-card h2 {
+  font-family: 'Noto Serif', serif;
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  margin: 0 0 8px;
+  background: linear-gradient(160deg, #ffffff 20%, #85c8ff);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+/* h3 */
+.login-card h3 {
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0.1em;
+  color: rgb(100 160 255 / 0.5);
+  margin: 0 0 36px;
+  text-transform: uppercase;
+  -webkit-text-fill-color: rgb(100 160 255 / 0.5);
+}
+
+/* Form grid */
+.login-form {
+  display: grid;
+  gap: 14px;
+  width: 100%;
+  margin: 0 0 18px;
+}
+
+/* SSO grid */
+.login-sso {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+/* SSO buttons — blue-tinted glass */
+.sso-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  background: rgb(9 76 178 / 0.08);
+  border: 1px solid rgb(9 76 178 / 0.22);
+  color: rgb(180 210 255 / 0.7);
+  font-size: 14px;
+  cursor: pointer;
+  height: 48px;
+  padding: 0 16px;
+  border-radius: 12px;
+  transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  font-family: 'Inter', sans-serif;
+}
+.sso-btn svg { width: 18px; height: 18px; flex-shrink: 0; }
+.sso-btn:hover {
+  background: rgb(9 76 178 / 0.16);
+  border-color: rgb(9 76 178 / 0.4);
+  color: rgb(200 225 255 / 0.95);
+}
+.sso-btn:active { transform: scale(0.98); }
+
+/* OR divider */
+.login-or {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 11px;
+  color: rgb(9 76 178 / 0.5);
+  letter-spacing: 0.05em;
+}
+.login-or::before,
+.login-or::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: rgb(9 76 178 / 0.2);
+}
+
+/* Shared input + button height */
+.login-card input,
+.login-card button[type="submit"] {
+  height: 56px;
+  padding: 0 16px;
+  border-radius: 12px;
+  transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Floating label textbox */
+.login-textbox { position: relative; }
+
+.login-textbox label {
+  transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  position: absolute;
+  top: 50%;
+  left: 16px;
+  translate: 0 -50%;
+  transform-origin: 0 50%;
+  pointer-events: none;
+  color: rgb(100 160 255 / 0.45);
+  font-size: 15px;
+}
+
+.login-textbox input {
+  width: 100%;
+  padding-top: 12px;
+  background: rgb(9 76 178 / 0.07);
+  border: 1px solid rgb(9 76 178 / 0.2);
+  outline: none;
+  color: #e8f0ff;
+  box-shadow: 0 0 0 2px transparent;
+  font-family: 'Inter', sans-serif;
+  font-size: 15px;
+  caret-color: #85c8ff;
+}
+.login-textbox input::placeholder { color: transparent; }
+
+.login-textbox input:focus,
+.login-textbox input:not(:placeholder-shown) {
+  box-shadow: 0 0 0 2px rgb(9 76 178 / 0.3);
+  border-color: rgb(9 76 178 / 0.5);
+  background: rgb(9 76 178 / 0.11);
+}
+.login-textbox input:focus + label,
+.login-textbox input:not(:placeholder-shown) + label {
+  translate: 0 -85%;
+  scale: 0.72;
+  color: rgb(130 185 255 / 0.8);
+}
+
+/* Submit button — TaskFlow primary */
+.login-submit {
+  width: 100%;
+  background: linear-gradient(135deg, #1a6be0, #094cb2);
+  color: #ffffff;
+  font-size: 15px;
+  font-weight: 600;
+  border: 1px solid rgb(100 160 255 / 0.15);
+  cursor: pointer;
+  font-family: 'Inter', sans-serif;
+  letter-spacing: 0.04em;
+  box-shadow: 0 4px 28px -4px rgb(9 76 178 / 0.65),
+              inset 0 1px 0 rgb(255 255 255 / 0.12);
+}
+.login-submit:hover {
+  background: linear-gradient(135deg, #2275f0, #1058c8);
+  box-shadow: 0 6px 32px -4px rgb(9 76 178 / 0.8);
+}
+.login-submit:active { transform: scale(0.98); }
+
+/* Error */
+@keyframes shake {
+  0%,100% { translate: 0; }
+  20%,60%  { translate: -6px; }
+  40%,80%  { translate:  6px; }
+}
+.login-card.shake { animation: shake 0.4s ease; }
+.login-err {
+  font-size: 12px;
+  color: #f87171;
+  text-align: center;
+  min-height: 18px;
+}
+
+/* Footer links */
+.login-links {
+  margin-top: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.login-links a {
+  font-size: 13px;
+  color: rgb(100 160 255 / 0.45);
+  text-decoration: none;
+  cursor: pointer;
+  transition: color 0.2s;
+}
+.login-links a:hover { color: rgb(140 190 255 / 0.85); }
+</style>
+
+<!-- ══════════════════════════════════════════
+     LOGIN SCREEN  (adapted from Login.jsx)
+══════════════════════════════════════════ -->
+<div id="login-screen">
+  <!-- Particle canvas — replaces useWebGLBackground hook -->
+  <canvas id="login-canvas"></canvas>
+
+  <div class="login-card" id="login-card">
+    <!-- Logo (replaces <img src={logo}>) -->
+    <div class="login-logo">
+      <span class="material-symbols-outlined" style="font-variation-settings:'FILL' 1;">task_alt</span>
+    </div>
+    <h2>TaskFlow</h2>
+    <h3>Welcome back!</h3>
+
+    <div class="login-form">
+      <!-- SSO buttons (Google + Apple equivalentes) -->
+      <div class="login-sso">
+        <button type="button" class="sso-btn" onclick="ssoLogin('Google')">
+          <!-- Google icon inline SVG -->
+          <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/>
+            <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/>
+            <path d="M5.84 14.1c-.22-.66-.35-1.36-.35-2.1s.13-1.44.35-2.1V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.83z" fill="#FBBC05"/>
+            <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.83c.87-2.6 3.3-4.52 6.16-4.52z" fill="#EA4335"/>
+          </svg>
+          <span>Google</span>
+        </button>
+        <button type="button" class="sso-btn" onclick="ssoLogin('Apple')">
+          <!-- Apple icon inline SVG -->
+          <svg viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
+            <path d="M17.05 20.28c-.98.95-2.05.8-3.08.35-1.09-.46-2.09-.48-3.24 0-1.44.62-2.2.44-3.06-.35C2.79 15.25 3.51 7.7 9.05 7.4c1.29.07 2.18.73 2.94.74.9-.14 1.76-.81 2.94-.77 1.47.06 2.58.58 3.31 1.56-3 1.85-2.44 5.96.4 7.13-.52 1.4-1.19 2.79-1.59 4.22zM12.03 7.25c-.15-2.23 1.66-4.07 3.74-4.25.29 2.58-2.34 4.5-3.74 4.25z"/>
+          </svg>
+          <span>Apple</span>
+        </button>
+      </div>
+
+      <!-- or divider -->
+      <div class="login-or">or</div>
+
+      <!-- Textbox Email — floating label (adapted from Textbox component) -->
+      <div class="login-textbox">
+        <input type="email" id="login-email" autocomplete="off" placeholder=" " required/>
+        <label for="login-email">Email</label>
+      </div>
+
+      <!-- Textbox Password -->
+      <div class="login-textbox">
+        <input type="password" id="login-password" autocomplete="off" placeholder=" " required/>
+        <label for="login-password">Password</label>
+      </div>
+
+      <!-- Error message -->
+      <div class="login-err" id="login-err"></div>
+
+      <button type="button" class="login-submit" onclick="doLogin()">
+        Login
+      </button>
+    </div>
+
+    <div class="login-links">
+      <a onclick="showToastLogin('Funcionalidad próximamente disponible')">Forgot password?</a>
+      <a style="font-size:12px;color:rgb(80 160 255/0.35);">
+        Don't have an account? <span style="color:rgb(80 160 255/0.65);text-decoration:underline;" onclick="showToastLogin('Registro próximamente disponible')">Register</span>
+      </a>
+    </div>
+  </div>
+</div>
+<div id="sidebar-overlay" onclick="closeSidebar()"></div>
+
+<!-- =================== SIDEBAR =================== -->
+<!-- FIX: -translate-x-full en móvil, se abre con JS; md:translate-x-0 permanece visible en desktop -->
+<aside id="sidebar" class="fixed left-0 top-0 h-screen w-[220px] z-50
+       bg-surface-container-low dark:bg-inverse-surface
+       flex flex-col p-4 gap-2
+       -translate-x-full md:translate-x-0">
+
+  <div class="flex items-center gap-3 px-2 mb-6">
+    <div class="w-8 h-8 bg-primary rounded-lg flex items-center justify-center text-on-primary">
+      <span class="material-symbols-outlined text-xl">task_alt</span>
+    </div>
+    <div class="flex flex-col">
+      <!-- FIX: texto en UTF-8 correcto -->
+      <span class="font-headline text-xl text-primary dark:text-primary-fixed tracking-tight leading-none">TaskFlow</span>
+      <span class="font-label uppercase tracking-widest text-[10px] font-semibold text-on-surface-variant">Gestión Pro</span>
+    </div>
+  </div>
+
+  <nav class="flex-1 flex flex-col gap-1">
+    <a class="nav-link active-link flex items-center gap-3 px-3 py-2.5 rounded-xl cursor-pointer transition-all duration-200" data-section="dashboard" onclick="navigate('dashboard',this)">
+      <span class="material-symbols-outlined" style="font-variation-settings:'FILL' 1;">dashboard</span>
+      <span class="font-label uppercase tracking-widest text-xs font-semibold">Dashboard</span>
+    </a>
+    <a class="nav-link inactive-link flex items-center gap-3 px-3 py-2.5 rounded-xl cursor-pointer transition-all duration-200" data-section="tareas" onclick="navigate('tareas',this)">
+      <span class="material-symbols-outlined">checklist</span>
+      <span class="font-label uppercase tracking-widest text-xs font-semibold">Tareas</span>
+    </a>
+    <a class="nav-link inactive-link flex items-center gap-3 px-3 py-2.5 rounded-xl cursor-pointer transition-all duration-200" data-section="usuarios" onclick="navigate('usuarios',this)">
+      <span class="material-symbols-outlined">group</span>
+      <span class="font-label uppercase tracking-widest text-xs font-semibold">Usuarios</span>
+    </a>
+    <a class="nav-link inactive-link flex items-center gap-3 px-3 py-2.5 rounded-xl cursor-pointer transition-all duration-200" data-section="reportes" onclick="navigate('reportes',this)">
+      <span class="material-symbols-outlined">analytics</span>
+      <span class="font-label uppercase tracking-widest text-xs font-semibold">Reportes</span>
+    </a>
+    <a class="nav-link inactive-link flex items-center gap-3 px-3 py-2.5 rounded-xl cursor-pointer transition-all duration-200" data-section="configuracion" onclick="navigate('configuracion',this)">
+      <span class="material-symbols-outlined">settings</span>
+      <span class="font-label uppercase tracking-widest text-xs font-semibold">Configuración</span>
+    </a>
+  </nav>
+
+  <div class="mt-auto flex flex-col gap-1 pt-4 border-t border-outline-variant/20">
+    <!-- FIX: Avatar con iniciales CSS en lugar de imagen AIDA -->
+    <div class="flex items-center gap-3 px-3 py-2">
+      <div class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0"
+           style="background:#B5D4F4;color:#0C447C;">AD</div>
+      <div>
+        <div class="text-sm font-medium text-on-surface dark:text-inverse-on-surface">Admin User</div>
+        <div class="text-[10px] text-on-surface-variant font-label uppercase tracking-wider">Administrador</div>
+      </div>
+    </div>
+    <a class="flex items-center gap-3 px-3 py-2 text-on-surface-variant hover:bg-surface-container-highest transition-all rounded-xl cursor-pointer">
+      <span class="material-symbols-outlined text-error">logout</span>
+      <span class="font-label uppercase tracking-widest text-xs font-semibold">Cerrar Sesión</span>
+    </a>
+  </div>
+</aside>
+
+<!-- =================== MAIN =================== -->
+<main class="flex-1 md:ml-[220px] min-h-screen flex flex-col">
+
+  <!-- TOPBAR -->
+  <!-- FIX: bg sólido en lugar de backdrop-blur (mejor rendimiento) -->
+  <header class="sticky top-0 z-40 bg-surface-container-lowest dark:bg-surface-dim shadow-sm
+                 flex justify-between items-center px-4 md:px-8 py-4 w-full">
+
+    <!-- FIX: botón hamburguesa para mobile -->
+    <button class="md:hidden p-2 rounded-xl text-on-surface-variant hover:bg-surface-container-high transition-colors"
+            onclick="toggleSidebar()" aria-label="Abrir menú lateral">
+      <span class="material-symbols-outlined">menu</span>
+    </button>
+
+    <h1 id="page-title" class="font-headline text-2xl md:text-3xl font-bold text-primary dark:text-primary-fixed tracking-tight">
+      Dashboard
+    </h1>
+
+    <div class="flex items-center gap-2 md:gap-4">
+      <!-- FIX: búsqueda funcional (filtra tabla en tiempo real) -->
+      <div class="relative hidden md:block">
+        <span class="absolute inset-y-0 left-3 flex items-center text-on-surface-variant/50">
+          <span class="material-symbols-outlined text-xl">search</span>
+        </span>
+        <input id="search-global" type="text"
+               class="bg-surface-container-high border-none rounded-full pl-10 pr-4 py-2 text-sm
+                      focus:ring-2 focus:ring-primary w-64 transition-all"
+               placeholder="Buscar tareas..."
+               oninput="renderDashboardTable(this.value)"/>
+      </div>
+
+      <!-- FIX: botón de dark mode con toggle funcional -->
+      <button id="btn-dark" onclick="toggleDarkMode()"
+              class="text-on-surface-variant hover:bg-surface-container-high p-2 rounded-full transition-colors"
+              aria-label="Cambiar modo oscuro / claro">
+        <span id="dark-icon" class="material-symbols-outlined">dark_mode</span>
+      </button>
+
+      <!-- FIX: badge de notificaciones con contador -->
+      <button class="relative text-on-surface-variant hover:bg-surface-container-high p-2 rounded-full transition-colors"
+              aria-label="Notificaciones (3 nuevas)">
+        <span class="material-symbols-outlined">notifications</span>
+        <span class="absolute top-1 right-1 w-4 h-4 bg-red-500 text-white text-[9px] font-bold
+                     rounded-full flex items-center justify-center leading-none">3</span>
+      </button>
+
+      <!-- FIX: botón Nueva Tarea abre modal -->
+      <button onclick="openModal('modal-nueva-tarea')"
+              class="bg-primary text-on-primary px-4 md:px-6 py-2 rounded-full font-semibold text-sm
+                     shadow-sm hover:opacity-90 active:scale-95 duration-200 transition-all">
+        + Nueva tarea
+      </button>
+
+      <!-- FIX: avatar con iniciales CSS -->
+      <div class="w-10 h-10 rounded-full flex items-center justify-center text-sm font-bold
+                  border-2 border-primary/20 flex-shrink-0"
+           style="background:#B5D4F4;color:#0C447C;" title="Admin User — Administrador">AD</div>
+    </div>
+  </header>
+
+  <!-- CONTENIDO -->
+  <!-- FIX: max-w + mx-auto para centrado correcto en pantallas anchas -->
+  <div class="p-4 md:p-8 max-w-[1600px] mx-auto w-full">
+
+    <!-- ======================================================
+         SECCIÓN: DASHBOARD
+    ====================================================== -->
+    <section id="section-dashboard" class="section-page active space-y-8">
+
+      <!-- KPI Grid con barras de progreso -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6">
+
+        <!-- Total -->
+        <div class="bg-surface-container-lowest p-5 rounded-xl shadow-sm flex flex-col gap-3">
+          <div class="flex justify-between items-start">
+            <span class="font-label text-xs font-semibold text-on-surface-variant uppercase tracking-widest">Total tareas</span>
+            <span class="material-symbols-outlined text-primary text-xl">analytics</span>
+          </div>
+          <div class="flex items-baseline gap-2">
+            <span id="kpi-total" class="text-4xl font-headline font-bold text-on-surface">0</span>
+            <span class="text-xs text-primary font-bold">+12%</span>
+          </div>
+          <!-- FIX: barra de progreso contextual -->
+          <div>
+            <div class="w-full bg-surface-container-high rounded-full h-1.5">
+              <div class="bg-primary h-1.5 rounded-full" style="width:100%"></div>
+            </div>
+            <span class="text-[10px] text-on-surface-variant mt-1 block">100% del universo</span>
+          </div>
+        </div>
+
+        <!-- Abiertas -->
+        <div class="bg-surface-container-lowest p-5 rounded-xl shadow-sm flex flex-col gap-3">
+          <div class="flex justify-between items-start">
+            <span class="font-label text-xs font-semibold text-on-surface-variant uppercase tracking-widest">Abiertas</span>
+            <span class="material-symbols-outlined text-xl" style="color:#378ADD;">hourglass_empty</span>
+          </div>
+          <div class="flex items-center justify-between">
+            <span id="kpi-abiertas" class="text-4xl font-headline font-bold text-on-surface">0</span>
+            <span class="px-3 py-1 text-[10px] font-bold rounded-full uppercase tracking-tighter"
+                  style="background:#B5D4F4;color:#0C447C;">En progreso</span>
+          </div>
+          <div>
+            <div class="w-full bg-surface-container-high rounded-full h-1.5">
+              <div id="bar-abiertas" class="h-1.5 rounded-full transition-all duration-500" style="width:0%;background:#378ADD;"></div>
+            </div>
+            <span id="pct-abiertas" class="text-[10px] text-on-surface-variant mt-1 block">0% del total</span>
+          </div>
+        </div>
+
+        <!-- Pendientes -->
+        <div class="bg-surface-container-lowest p-5 rounded-xl shadow-sm flex flex-col gap-3">
+          <div class="flex justify-between items-start">
+            <span class="font-label text-xs font-semibold text-on-surface-variant uppercase tracking-widest">Pendientes</span>
+            <span class="material-symbols-outlined text-tertiary text-xl">pending_actions</span>
+          </div>
+          <div class="flex items-center justify-between">
+            <span id="kpi-pendientes" class="text-4xl font-headline font-bold text-on-surface">0</span>
+            <span class="px-3 py-1 text-[10px] font-bold rounded-full uppercase tracking-tighter"
+                  style="background:#FAC775;color:#633806;">Por iniciar</span>
+          </div>
+          <div>
+            <div class="w-full bg-surface-container-high rounded-full h-1.5">
+              <div id="bar-pendientes" class="h-1.5 rounded-full transition-all duration-500" style="width:0%;background:#BA7517;"></div>
+            </div>
+            <span id="pct-pendientes" class="text-[10px] text-on-surface-variant mt-1 block">0% del total</span>
+          </div>
+        </div>
+
+        <!-- Cerradas -->
+        <div class="bg-surface-container-lowest p-5 rounded-xl shadow-sm flex flex-col gap-3">
+          <div class="flex justify-between items-start">
+            <span class="font-label text-xs font-semibold text-on-surface-variant uppercase tracking-widest">Cerradas</span>
+            <span class="material-symbols-outlined text-xl" style="color:#639922;">task_alt</span>
+          </div>
+          <div class="flex items-center justify-between">
+            <span id="kpi-cerradas" class="text-4xl font-headline font-bold text-on-surface">0</span>
+            <span class="px-3 py-1 text-[10px] font-bold rounded-full uppercase tracking-tighter"
+                  style="background:#C0DD97;color:#27500A;">Completadas</span>
+          </div>
+          <div>
+            <div class="w-full bg-surface-container-high rounded-full h-1.5">
+              <div id="bar-cerradas" class="h-1.5 rounded-full transition-all duration-500" style="width:0%;background:#639922;"></div>
+            </div>
+            <span id="pct-cerradas" class="text-[10px] text-on-surface-variant mt-1 block">0% del total</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tabla + Feed -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+
+        <!-- Tabla tareas recientes -->
+        <div class="lg:col-span-2 bg-surface-container-lowest rounded-xl shadow-sm overflow-hidden">
+          <div class="px-6 py-5 border-b border-surface-container-high flex justify-between items-center">
+            <h2 class="font-headline text-xl font-bold text-on-surface">Tareas recientes</h2>
+            <!-- FIX: "Ver todas" navega a la sección Tareas -->
+            <button class="text-primary text-sm font-semibold hover:underline"
+                    onclick="navigate('tareas', document.querySelector('[data-section=tareas]'))">
+              Ver todas
+            </button>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left">
+              <thead class="bg-surface-container-low text-on-surface-variant text-[10px] uppercase font-bold tracking-widest">
+                <tr>
+                  <th class="px-6 py-3">Tarea</th>
+                  <th class="px-6 py-3">Responsable</th>
+                  <th class="px-6 py-3">Fecha límite</th>
+                  <th class="px-6 py-3">Estado</th>
+                  <th class="px-6 py-3"></th>
+                </tr>
+              </thead>
+              <tbody id="dashboard-tbody" class="divide-y divide-surface-container-high"></tbody>
+            </table>
+            <!-- FIX: estado vacío al buscar sin resultados -->
+            <div id="dashboard-empty" class="hidden px-6 py-14 text-center text-on-surface-variant">
+              <span class="material-symbols-outlined text-5xl mb-3 block opacity-40">search_off</span>
+              <p class="text-sm font-medium">Sin resultados para esa búsqueda</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Feed actividad reciente -->
+        <div class="bg-surface-container-lowest rounded-xl shadow-sm flex flex-col">
+          <div class="px-6 py-5 border-b border-surface-container-high">
+            <h2 class="font-headline text-xl font-bold text-on-surface">Actividad reciente</h2>
+          </div>
+          <!-- FIX: max-height + scroll para que no crezca indefinidamente -->
+          <div class="p-6 space-y-5 overflow-y-auto max-h-72 scroll-thin" id="activity-feed">
+            <div class="flex gap-4 relative">
+              <div class="absolute left-[13px] top-[28px] bottom-[-20px] w-px bg-surface-container-high"></div>
+              <div class="z-10 w-7 h-7 rounded-full flex items-center justify-center shrink-0 bg-primary">
+                <span class="material-symbols-outlined text-on-primary text-sm" style="font-variation-settings:'FILL' 1;">add</span>
+              </div>
+              <div>
+                <p class="text-sm text-on-surface"><span class="font-semibold">Ana García</span> creó la tarea <span class="text-primary font-medium">Revisión de UI</span></p>
+                <span class="text-[10px] text-on-surface-variant/60 font-label uppercase tracking-widest">Hace 10 min</span>
+              </div>
+            </div>
+            <div class="flex gap-4 relative">
+              <div class="absolute left-[13px] top-[28px] bottom-[-20px] w-px bg-surface-container-high"></div>
+              <div class="z-10 w-7 h-7 rounded-full flex items-center justify-center shrink-0 bg-tertiary">
+                <span class="material-symbols-outlined text-on-tertiary text-sm" style="font-variation-settings:'FILL' 1;">edit</span>
+              </div>
+              <div>
+                <p class="text-sm text-on-surface"><span class="font-semibold">Carlos Ruiz</span> actualizó el estado a <span class="text-tertiary font-medium">En espera</span></p>
+                <span class="text-[10px] text-on-surface-variant/60 font-label uppercase tracking-widest">Hace 2 horas</span>
+              </div>
+            </div>
+            <div class="flex gap-4 relative">
+              <div class="absolute left-[13px] top-[28px] bottom-[-20px] w-px bg-surface-container-high"></div>
+              <div class="z-10 w-7 h-7 rounded-full flex items-center justify-center shrink-0" style="background:#639922;">
+                <span class="material-symbols-outlined text-white text-sm" style="font-variation-settings:'FILL' 1;">check</span>
+              </div>
+              <div>
+                <p class="text-sm text-on-surface"><span class="font-semibold">Elena M.</span> completó <span class="font-medium" style="color:#3B6D11;">Auditoría Mensual</span></p>
+                <span class="text-[10px] text-on-surface-variant/60 font-label uppercase tracking-widest">Ayer</span>
+              </div>
+            </div>
+            <div class="flex gap-4">
+              <div class="z-10 w-7 h-7 rounded-full flex items-center justify-center shrink-0 bg-primary-container">
+                <span class="material-symbols-outlined text-on-primary-container text-sm" style="font-variation-settings:'FILL' 1;">person_add</span>
+              </div>
+              <div>
+                <p class="text-sm text-on-surface"><span class="font-semibold">Admin</span> asignó tarea a <span class="text-primary font-medium">Miguel Torres</span></p>
+                <span class="text-[10px] text-on-surface-variant/60 font-label uppercase tracking-widest">Hace 2 días</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================================================
+         SECCIÓN: TAREAS
+    ====================================================== -->
+    <section id="section-tareas" class="section-page space-y-6">
+
+      <!-- Barra de filtros funcional -->
+      <div class="bg-surface-container-lowest rounded-xl shadow-sm p-4 flex flex-wrap gap-3 items-center">
+        <div class="relative flex-1 min-w-[200px]">
+          <span class="absolute inset-y-0 left-3 flex items-center text-on-surface-variant/50">
+            <span class="material-symbols-outlined text-xl">search</span>
+          </span>
+          <input id="tareas-search" type="text"
+                 class="bg-surface-container-high border-none rounded-full pl-10 pr-4 py-2 text-sm w-full
+                        focus:ring-2 focus:ring-primary transition-all"
+                 placeholder="Buscar por nombre o responsable..."
+                 oninput="currentPage=1; renderTareasTable()"/>
+        </div>
+        <select id="filter-estado"
+                class="bg-surface-container-high border-none rounded-full px-4 py-2 text-sm
+                       text-on-surface focus:ring-2 focus:ring-primary"
+                onchange="currentPage=1; renderTareasTable()">
+          <option value="">Todos los estados</option>
+          <option value="abierta">Abiertas</option>
+          <option value="pendiente">Pendientes</option>
+          <option value="cerrada">Cerradas</option>
+        </select>
+        <select id="filter-usuario"
+                class="bg-surface-container-high border-none rounded-full px-4 py-2 text-sm
+                       text-on-surface focus:ring-2 focus:ring-primary"
+                onchange="currentPage=1; renderTareasTable()">
+          <option value="">Todos los usuarios</option>
+        </select>
+      </div>
+
+      <div class="bg-surface-container-lowest rounded-xl shadow-sm overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left">
+            <thead class="bg-surface-container-low text-on-surface-variant text-[10px] uppercase font-bold tracking-widest">
+              <tr>
+                <th class="px-6 py-3">Tarea</th>
+                <th class="px-6 py-3">Responsable</th>
+                <th class="px-6 py-3">Fecha límite</th>
+                <th class="px-6 py-3">Estado</th>
+                <th class="px-6 py-3 text-center">Adj.</th>
+                <th class="px-6 py-3">Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="tareas-tbody" class="divide-y divide-surface-container-high"></tbody>
+          </table>
+        </div>
+        <!-- Estado vacío -->
+        <div id="tareas-empty" class="hidden px-6 py-14 text-center text-on-surface-variant">
+          <span class="material-symbols-outlined text-5xl mb-3 block opacity-40">inbox</span>
+          <p class="text-sm font-medium">No se encontraron tareas</p>
+          <p class="text-xs mt-1 opacity-70">Cambia los filtros o crea una nueva tarea.</p>
+        </div>
+        <!-- Paginación -->
+        <div class="px-6 py-4 border-t border-surface-container-high flex flex-wrap justify-between items-center gap-3">
+          <span id="tareas-count" class="text-xs text-on-surface-variant"></span>
+          <div class="flex items-center gap-2">
+            <button id="btn-prev" onclick="changePage(-1)"
+                    class="px-3 py-1.5 text-xs rounded-lg bg-surface-container-high text-on-surface-variant
+                           hover:bg-surface-container-highest disabled:opacity-40 transition-colors">
+              ← Anterior
+            </button>
+            <span id="page-indicator" class="text-xs font-medium text-on-surface px-2"></span>
+            <button id="btn-next" onclick="changePage(1)"
+                    class="px-3 py-1.5 text-xs rounded-lg bg-surface-container-high text-on-surface-variant
+                           hover:bg-surface-container-highest disabled:opacity-40 transition-colors">
+              Siguiente →
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================================================
+         SECCIÓN: USUARIOS  (solo admin)
+    ====================================================== -->
+    <section id="section-usuarios" class="section-page space-y-6">
+      <div class="flex justify-end">
+        <button onclick="openModal('modal-nuevo-usuario')"
+                class="bg-primary text-on-primary px-6 py-2 rounded-full font-semibold text-sm
+                       hover:opacity-90 active:scale-95 transition-all">
+          + Nuevo usuario
+        </button>
+      </div>
+      <div class="bg-surface-container-lowest rounded-xl shadow-sm overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left">
+            <thead class="bg-surface-container-low text-on-surface-variant text-[10px] uppercase font-bold tracking-widest">
+              <tr>
+                <th class="px-6 py-3">Usuario</th>
+                <th class="px-6 py-3">Email</th>
+                <th class="px-6 py-3">Rol</th>
+                <th class="px-6 py-3">Tareas</th>
+                <th class="px-6 py-3">Estado</th>
+                <th class="px-6 py-3">Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="usuarios-tbody" class="divide-y divide-surface-container-high"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================================================
+         SECCIÓN: REPORTES
+    ====================================================== -->
+    <section id="section-reportes" class="section-page space-y-8">
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div class="bg-surface-container-lowest rounded-xl shadow-sm p-6">
+          <h2 class="font-headline text-xl font-bold text-on-surface mb-6">Distribución por estado</h2>
+          <div class="space-y-5" id="reporte-estados"></div>
+        </div>
+        <div class="bg-surface-container-lowest rounded-xl shadow-sm p-6">
+          <h2 class="font-headline text-xl font-bold text-on-surface mb-6">Tareas por responsable</h2>
+          <div class="space-y-5" id="reporte-usuarios"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================================================
+         SECCIÓN: CONFIGURACIÓN
+    ====================================================== -->
+    <section id="section-configuracion" class="section-page">
+      <div class="max-w-2xl">
+        <div class="bg-surface-container-lowest rounded-xl shadow-sm p-6 space-y-6">
+          <h2 class="font-headline text-xl font-bold text-on-surface">Preferencias del sistema</h2>
+          <div class="space-y-5">
+            <div>
+              <label class="font-label text-xs font-semibold text-on-surface-variant uppercase tracking-widest block mb-2">Nombre de la empresa</label>
+              <input class="w-full bg-surface-container-high border-none rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-primary"
+                     type="text" value="Mi Empresa S.A."/>
+            </div>
+            <div>
+              <label class="font-label text-xs font-semibold text-on-surface-variant uppercase tracking-widest block mb-2">Zona horaria</label>
+              <select class="w-full bg-surface-container-high border-none rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-primary">
+                <option>América/Panamá (UTC-5)</option>
+                <option>América/Bogotá (UTC-5)</option>
+                <option>América/Ciudad de México (UTC-6)</option>
+              </select>
+            </div>
+            <div class="flex items-center justify-between py-4 border-t border-surface-container-high">
+              <div>
+                <div class="text-sm font-medium text-on-surface">Modo oscuro</div>
+                <div class="text-xs text-on-surface-variant">Cambiar apariencia de la interfaz</div>
+              </div>
+              <button onclick="toggleDarkMode()"
+                      class="bg-primary text-on-primary px-5 py-2 rounded-full text-sm font-semibold
+                             hover:opacity-90 transition-all">
+                Activar / Desactivar
+              </button>
+            </div>
+            <div class="flex items-center justify-between py-4 border-t border-surface-container-high">
+              <div>
+                <div class="text-sm font-medium text-on-surface">Notificaciones por correo</div>
+                <div class="text-xs text-on-surface-variant">Recibir alertas cuando se asignen tareas</div>
+              </div>
+              <input type="checkbox" checked
+                     class="w-5 h-5 rounded text-primary focus:ring-primary border-outline-variant"/>
+            </div>
+          </div>
+          <button class="bg-primary text-on-primary px-6 py-2.5 rounded-full font-semibold text-sm
+                         hover:opacity-90 active:scale-95 transition-all"
+                  onclick="showToast('Cambios guardados correctamente','success')">
+            Guardar cambios
+          </button>
+        </div>
+      </div>
+    </section>
+
+  </div><!-- /contenido -->
+</main>
+
+
+<!-- =================== MODAL: NUEVA TAREA =================== -->
+<div id="modal-nueva-tarea" class="modal-overlay" onclick="closeOnOverlay(event,'modal-nueva-tarea')">
+  <div class="bg-surface-container-lowest rounded-2xl w-full max-w-lg mx-4 max-h-[90vh] overflow-y-auto"
+       onclick="event.stopPropagation()">
+    <div class="flex justify-between items-center px-6 py-5 border-b border-surface-container-high
+                sticky top-0 bg-surface-container-lowest z-10">
+      <h2 class="font-headline text-xl font-bold text-on-surface">Nueva tarea</h2>
+      <button onclick="closeModal('modal-nueva-tarea')" aria-label="Cerrar"
+              class="p-2 rounded-full hover:bg-surface-container-high text-on-surface-variant transition-colors">
+        <span class="material-symbols-outlined">close</span>
+      </button>
+    </div>
+    <form class="p-6 space-y-5" onsubmit="submitNuevaTarea(event)">
+      <div>
+        <label class="font-label text-xs font-semibold text-on-surface-variant uppercase tracking-widest block mb-2">Título *</label>
+        <input id="nt-titulo" type="text" required
+               class="w-full bg-surface-container-high border-none rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-primary"
+               placeholder="Ej: Revisión de inventario Q3"/>
+      </div>
+      <div>
+        <label class="font-label text-xs font-semibold text-on-surface-variant uppercase tracking-widest block mb-2">Descripción</label>
+        <textarea id="nt-descripcion" rows="3"
+                  class="w-full bg-surface-container-high border-none rounded-xl px-4 py-2.5 text-sm
+                         focus:ring-2 focus:ring-primary resize-none"
+                  placeholder="Objetivo y alcance de la tarea..."></textarea>
+      </div>
+      <div class="grid grid-cols-2 gap-4">
+        <div>
+          <label class="font-label text-xs font-semibold text-on-surface-variant uppercase tracking-widest block mb-2">Asignar a *</label>
+          <select id="nt-responsable" required
+                  class="w-full bg-surface-container-high border-none rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-primary">
+            <option value="">Seleccionar...</option>
+          </select>
+        </div>
+        <div>
+          <label class="font-label text-xs font-semibold text-on-surface-variant uppercase tracking-widest block mb-2">Estado inicial</label>
+          <select id="nt-estado"
+                  class="w-full bg-surface-container-high border-none rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-primary">
+            <option value="abierta">Abierta</option>
+            <option value="pendiente">Pendiente</option>
+          </select>
+        </div>
+      </div>
+      <div>
+        <label class="font-label text-xs font-semibold text-on-surface-variant uppercase tracking-widest block mb-2">Fecha límite *</label>
+        <input id="nt-fecha" type="date" required
+               class="w-full bg-surface-container-high border-none rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-primary"/>
+      </div>
+      <!-- Adjunto de correo o archivo -->
+      <div>
+        <label class="font-label text-xs font-semibold text-on-surface-variant uppercase tracking-widest block mb-2">Adjuntar correo o archivo</label>
+        <label class="flex flex-col items-center justify-center w-full h-24 bg-surface-container-high
+                      rounded-xl border-2 border-dashed border-outline-variant cursor-pointer
+                      hover:bg-surface-container-highest transition-colors">
+          <span class="material-symbols-outlined text-on-surface-variant mb-1">attach_file</span>
+          <span class="text-xs text-on-surface-variant">Haz clic para adjuntar (.eml, .msg, .pdf, .docx)</span>
+          <input type="file" class="hidden" accept=".eml,.msg,.pdf,.docx,.png,.jpg" multiple
+                 onchange="handleAdjunto(event)"/>
+        </label>
+        <div id="adjuntos-list" class="mt-2 space-y-1.5"></div>
+      </div>
+      <div class="flex gap-3 pt-2 border-t border-surface-container-high">
+        <button type="button" onclick="closeModal('modal-nueva-tarea')"
+                class="flex-1 px-6 py-2.5 rounded-full border border-outline-variant text-on-surface-variant
+                       font-semibold text-sm hover:bg-surface-container-high transition-all">
+          Cancelar
+        </button>
+        <button type="submit"
+                class="flex-1 px-6 py-2.5 rounded-full bg-primary text-on-primary font-semibold text-sm
+                       hover:opacity-90 active:scale-95 transition-all">
+          Crear tarea
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- =================== MODAL: NUEVO USUARIO =================== -->
+<div id="modal-nuevo-usuario" class="modal-overlay" onclick="closeOnOverlay(event,'modal-nuevo-usuario')">
+  <div class="bg-surface-container-lowest rounded-2xl w-full max-w-md mx-4"
+       onclick="event.stopPropagation()">
+    <div class="flex justify-between items-center px-6 py-5 border-b border-surface-container-high">
+      <h2 class="font-headline text-xl font-bold text-on-surface">Nuevo usuario</h2>
+      <button onclick="closeModal('modal-nuevo-usuario')" aria-label="Cerrar"
+              class="p-2 rounded-full hover:bg-surface-container-high text-on-surface-variant transition-colors">
+        <span class="material-symbols-outlined">close</span>
+      </button>
+    </div>
+    <form class="p-6 space-y-4" onsubmit="submitNuevoUsuario(event)">
+      <div>
+        <label class="font-label text-xs font-semibold text-on-surface-variant uppercase tracking-widest block mb-2">Nombre completo *</label>
+        <input id="nu-nombre" type="text" required
+               class="w-full bg-surface-container-high border-none rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-primary"
+               placeholder="Ej: Juan Pérez"/>
+      </div>
+      <div>
+        <label class="font-label text-xs font-semibold text-on-surface-variant uppercase tracking-widest block mb-2">Correo electrónico *</label>
+        <input id="nu-email" type="email" required
+               class="w-full bg-surface-container-high border-none rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-primary"
+               placeholder="usuario@empresa.com"/>
+      </div>
+      <div class="grid grid-cols-2 gap-4">
+        <div>
+          <label class="font-label text-xs font-semibold text-on-surface-variant uppercase tracking-widest block mb-2">Rol *</label>
+          <select id="nu-rol"
+                  class="w-full bg-surface-container-high border-none rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-primary">
+            <option value="usuario">Usuario</option>
+            <option value="admin">Administrador</option>
+          </select>
+        </div>
+        <div>
+          <label class="font-label text-xs font-semibold text-on-surface-variant uppercase tracking-widest block mb-2">Estado</label>
+          <select id="nu-estado"
+                  class="w-full bg-surface-container-high border-none rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-primary">
+            <option value="activo">Activo</option>
+            <option value="inactivo">Inactivo</option>
+          </select>
+        </div>
+      </div>
+      <div class="flex gap-3 pt-2 border-t border-surface-container-high">
+        <button type="button" onclick="closeModal('modal-nuevo-usuario')"
+                class="flex-1 px-6 py-2.5 rounded-full border border-outline-variant text-on-surface-variant
+                       font-semibold text-sm hover:bg-surface-container-high transition-all">
+          Cancelar
+        </button>
+        <button type="submit"
+                class="flex-1 px-6 py-2.5 rounded-full bg-primary text-on-primary font-semibold text-sm
+                       hover:opacity-90 active:scale-95 transition-all">
+          Crear usuario
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- =================== MODAL: DETALLE DE TAREA =================== -->
+<div id="modal-detalle" class="modal-overlay" onclick="closeOnOverlay(event,'modal-detalle')">
+  <div class="bg-surface-container-lowest rounded-2xl w-full max-w-2xl mx-4 max-h-[92vh] overflow-y-auto"
+       onclick="event.stopPropagation()">
+
+    <!-- Header -->
+    <div class="flex justify-between items-start px-6 py-5 border-b border-surface-container-high sticky top-0 bg-surface-container-lowest z-10">
+      <div class="flex-1 pr-4">
+        <div id="dt-estado-pill" class="inline-block mb-2"></div>
+        <h2 id="dt-titulo" class="font-headline text-2xl font-bold text-on-surface leading-tight"></h2>
+      </div>
+      <button onclick="closeModal('modal-detalle')" aria-label="Cerrar"
+              class="p-2 rounded-full hover:bg-surface-container-high text-on-surface-variant transition-colors flex-shrink-0">
+        <span class="material-symbols-outlined">close</span>
+      </button>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-0">
+
+      <!-- Columna principal -->
+      <div class="md:col-span-2 p-6 space-y-6 border-r border-surface-container-high">
+
+        <!-- Descripción -->
+        <div>
+          <p class="font-label text-xs font-semibold text-on-surface-variant uppercase tracking-widest mb-2">Descripción</p>
+          <p id="dt-descripcion" class="text-sm text-on-surface leading-relaxed"></p>
+        </div>
+
+        <!-- Cambiar estado rápido -->
+        <div>
+          <p class="font-label text-xs font-semibold text-on-surface-variant uppercase tracking-widest mb-3">Cambiar estado</p>
+          <div class="flex gap-2 flex-wrap">
+            <button onclick="setEstadoDetalle('abierta')"
+                    class="btn-estado px-4 py-2 rounded-full text-xs font-bold border transition-all"
+                    data-est="abierta"
+                    style="border-color:#378ADD;">
+              <span class="material-symbols-outlined text-sm mr-1" style="vertical-align:-3px;">hourglass_empty</span>Abierta
+            </button>
+            <button onclick="setEstadoDetalle('pendiente')"
+                    class="btn-estado px-4 py-2 rounded-full text-xs font-bold border transition-all"
+                    data-est="pendiente"
+                    style="border-color:#BA7517;">
+              <span class="material-symbols-outlined text-sm mr-1" style="vertical-align:-3px;">pending_actions</span>Pendiente
+            </button>
+            <button onclick="setEstadoDetalle('cerrada')"
+                    class="btn-estado px-4 py-2 rounded-full text-xs font-bold border transition-all"
+                    data-est="cerrada"
+                    style="border-color:#639922;">
+              <span class="material-symbols-outlined text-sm mr-1" style="vertical-align:-3px;">task_alt</span>Cerrada
+            </button>
+          </div>
+        </div>
+
+        <!-- Adjuntos -->
+        <div>
+          <p class="font-label text-xs font-semibold text-on-surface-variant uppercase tracking-widest mb-3">Adjuntos</p>
+          <div id="dt-adjuntos-lista" class="space-y-2 mb-3"></div>
+          <label class="flex items-center gap-2 cursor-pointer text-primary text-sm font-medium hover:underline w-fit">
+            <span class="material-symbols-outlined text-base">attach_file</span>
+            Adjuntar correo o archivo
+            <input type="file" class="hidden" accept=".eml,.msg,.pdf,.docx,.png,.jpg" multiple
+                   onchange="adjuntarEnDetalle(event)"/>
+          </label>
+        </div>
+
+        <!-- Comentarios -->
+        <div>
+          <p class="font-label text-xs font-semibold text-on-surface-variant uppercase tracking-widest mb-3">Comentarios</p>
+          <div id="dt-comentarios" class="space-y-3 mb-4 max-h-48 overflow-y-auto scroll-thin"></div>
+          <div class="flex gap-3">
+            <div class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0"
+                 style="background:#B5D4F4;color:#0C447C;">AD</div>
+            <div class="flex-1 flex gap-2">
+              <input id="dt-comentario-input" type="text"
+                     class="flex-1 bg-surface-container-high border-none rounded-full px-4 py-2 text-sm
+                            focus:ring-2 focus:ring-primary"
+                     placeholder="Escribe un comentario..."
+                     onkeydown="if(event.key==='Enter') agregarComentario()"/>
+              <button onclick="agregarComentario()"
+                      class="bg-primary text-on-primary px-4 py-2 rounded-full text-sm font-semibold
+                             hover:opacity-90 active:scale-95 transition-all">
+                Enviar
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Columna lateral -->
+      <div class="p-6 space-y-5">
+
+        <!-- Asignado a -->
+        <div>
+          <p class="font-label text-xs font-semibold text-on-surface-variant uppercase tracking-widest mb-2">Asignado a</p>
+          <div class="flex items-center gap-2" id="dt-responsable-info"></div>
+          <select id="dt-responsable-select"
+                  class="mt-2 w-full bg-surface-container-high border-none rounded-xl px-3 py-2 text-sm
+                         focus:ring-2 focus:ring-primary"
+                  onchange="reasignarTarea(this.value)">
+          </select>
+        </div>
+
+        <!-- Fechas -->
+        <div class="pt-4 border-t border-surface-container-high">
+          <p class="font-label text-xs font-semibold text-on-surface-variant uppercase tracking-widest mb-3">Fechas</p>
+          <div class="space-y-2 text-sm">
+            <div class="flex justify-between">
+              <span class="text-on-surface-variant">Creada</span>
+              <span id="dt-fecha-creacion" class="text-on-surface font-medium"></span>
+            </div>
+            <div class="flex justify-between items-center">
+              <span class="text-on-surface-variant">Límite</span>
+              <input id="dt-fecha-limite" type="date"
+                     class="bg-surface-container-high border-none rounded-lg px-2 py-1 text-sm
+                            text-on-surface font-medium focus:ring-2 focus:ring-primary"
+                     onchange="actualizarFecha(this.value)"/>
+            </div>
+          </div>
+        </div>
+
+        <!-- Historial de actividad -->
+        <div class="pt-4 border-t border-surface-container-high">
+          <p class="font-label text-xs font-semibold text-on-surface-variant uppercase tracking-widest mb-3">Historial</p>
+          <div id="dt-historial" class="space-y-3 text-xs text-on-surface-variant max-h-48 overflow-y-auto scroll-thin"></div>
+        </div>
+
+        <!-- Acciones -->
+        <div class="pt-4 border-t border-surface-container-high space-y-2">
+          <button onclick="closeModal('modal-detalle'); pedirEliminar(window._detalleId)"
+                  class="w-full px-4 py-2.5 rounded-xl text-sm font-semibold transition-all
+                         hover:opacity-90 active:scale-95"
+                  style="background:#FFDAD6;color:#ba1a1a;">
+            <span class="material-symbols-outlined text-base mr-1" style="vertical-align:-3px;">delete</span>
+            Eliminar tarea
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- =================== MODAL: CONFIRMAR ELIMINAR =================== -->
+<div id="modal-eliminar" class="modal-overlay" onclick="closeOnOverlay(event,'modal-eliminar')">
+  <div class="bg-surface-container-lowest rounded-2xl w-full max-w-sm mx-4 p-8"
+       onclick="event.stopPropagation()">
+    <div class="flex flex-col items-center text-center gap-4">
+      <div class="w-14 h-14 rounded-full flex items-center justify-center" style="background:#FFDAD6;">
+        <span class="material-symbols-outlined text-3xl" style="color:#ba1a1a;">delete_forever</span>
+      </div>
+      <h2 class="font-headline text-xl font-bold text-on-surface">¿Eliminar tarea?</h2>
+      <p class="text-sm text-on-surface-variant leading-relaxed">
+        Esta acción no se puede deshacer. La tarea
+        "<span id="eliminar-nombre" class="font-semibold text-on-surface"></span>"
+        será eliminada permanentemente.
+      </p>
+      <div class="flex gap-3 w-full mt-2">
+        <button onclick="closeModal('modal-eliminar')"
+                class="flex-1 px-6 py-2.5 rounded-full border border-outline-variant text-on-surface-variant
+                       font-semibold text-sm hover:bg-surface-container-high transition-all">
+          Cancelar
+        </button>
+        <button onclick="confirmEliminar()"
+                class="flex-1 px-6 py-2.5 rounded-full font-semibold text-sm
+                       hover:opacity-90 active:scale-95 transition-all"
+                style="background:#ba1a1a;color:#ffffff;">
+          Eliminar
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<!-- =================== JAVASCRIPT =================== -->
+<script>
+// ── LOGIN ─────────────────────────────────────────────────────────
+// Demo credentials (en producción se conectaría a un backend real)
+const DEMO_USERS = [
+  { email: 'admin@taskflow.com',   password: 'admin123',  nombre: 'Admin User',    rol: 'admin'   },
+  { email: 'ana@taskflow.com',     password: 'usuario123',nombre: 'Ana García',    rol: 'usuario' },
+  { email: 'carlos@taskflow.com',  password: 'usuario123',nombre: 'Carlos Ruiz',   rol: 'usuario' },
+];
+
+function doLogin() {
+  const email    = document.getElementById('login-email').value.trim();
+  const password = document.getElementById('login-password').value;
+  const errEl    = document.getElementById('login-err');
+  const card     = document.getElementById('login-card');
+
+  errEl.textContent = '';
+
+  if (!email || !password) {
+    errEl.textContent = 'Por favor completa todos los campos.';
+    triggerShake(card);
+    return;
+  }
+
+  const user = DEMO_USERS.find(u => u.email === email && u.password === password);
+
+  if (!user) {
+    errEl.textContent = 'Correo o contraseña incorrectos.';
+    triggerShake(card);
+    document.getElementById('login-password').value = '';
+    return;
+  }
+
+  // Login exitoso → animar salida y mostrar dashboard
+  const screen = document.getElementById('login-screen');
+  screen.style.opacity = '0';
+  screen.style.transition = 'opacity 0.5s ease';
+  setTimeout(() => {
+    screen.style.display = 'none';
+    // Actualizar nombre y rol en sidebar con el usuario logueado
+    document.querySelector('#sidebar .text-sm.font-medium').textContent = user.nombre;
+    document.querySelector('#sidebar .text-\\[10px\\]').textContent = user.rol === 'admin' ? 'Administrador' : 'Usuario';
+    // Inicializar dashboard
+    updateKPIs();
+    renderDashboardTable();
+  }, 500);
+}
+
+function ssoLogin(provider) {
+  showToastLogin(`Login con ${provider} próximamente disponible`);
+}
+
+function triggerShake(el) {
+  el.classList.remove('shake');
+  void el.offsetWidth; // reflow para reiniciar animación
+  el.classList.add('shake');
+  setTimeout(() => el.classList.remove('shake'), 500);
+}
+
+function showToastLogin(msg) {
+  const t = document.createElement('div');
+  t.style.cssText = `position:fixed;bottom:1.5rem;left:50%;transform:translateX(-50%);z-index:9999;
+    padding:10px 20px;border-radius:12px;font-size:13px;font-weight:500;
+    background:rgb(20 100 255/0.12);color:rgb(130 190 255);
+    border:1px solid rgb(40 140 255/0.2);backdrop-filter:blur(12px);
+    transition:opacity .3s;white-space:nowrap;`;
+  t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(() => { t.style.opacity='0'; setTimeout(()=>t.remove(),300); }, 2500);
+}
+
+// También permitir Enter en el campo password
+document.addEventListener('DOMContentLoaded', () => {
+  document.getElementById('login-password')?.addEventListener('keydown', e => {
+    if (e.key === 'Enter') doLogin();
+  });
+  document.getElementById('login-email')?.addEventListener('keydown', e => {
+    if (e.key === 'Enter') document.getElementById('login-password').focus();
+  });
+});
+
+// ── CONCENTRIC RINGS BACKGROUND (adapted from frontendjoe Login6 style) ──
+(function initRings() {
+  const canvas = document.getElementById('login-canvas');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  let W, H;
+
+  // Rings — each has a radius that grows outward and resets
+  const RING_COUNT = 12;
+  const rings = Array.from({ length: RING_COUNT }, (_, i) => ({
+    r:     (i / RING_COUNT) * Math.max(window.innerWidth, window.innerHeight) * 0.75,
+    speed: 0.35 + i * 0.02,
+    alpha: 1 - (i / RING_COUNT) * 0.85,
+  }));
+  const MAX_R = () => Math.max(W, H) * 1.1;
+
+  function resize() {
+    W = canvas.width  = window.innerWidth;
+    H = canvas.height = window.innerHeight;
+  }
+  resize();
+  window.addEventListener('resize', resize);
+
+  function draw() {
+    if (document.getElementById('login-screen').style.display === 'none') return;
+
+    // Deep navy background — TaskFlow palette
+    ctx.fillStyle = 'rgb(3 7 22)';
+    ctx.fillRect(0, 0, W, H);
+
+    // Radial glow at center — TaskFlow blue
+    const glow = ctx.createRadialGradient(W/2, H/2, 0, W/2, H/2, Math.min(W, H) * 0.45);
+    glow.addColorStop(0,   'rgba(9, 76, 178, 0.18)');
+    glow.addColorStop(0.5, 'rgba(9, 76, 178, 0.06)');
+    glow.addColorStop(1,   'rgba(0,  0,  0,  0)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, W, H);
+
+    // Draw each ring
+    const cx = W / 2, cy = H / 2;
+    rings.forEach(ring => {
+      ctx.beginPath();
+      ctx.arc(cx, cy, ring.r, 0, Math.PI * 2);
+
+      // Color: inner rings more blue, outer rings fade to dark
+      const progress = ring.r / MAX_R();
+      const opacity  = ring.alpha * (1 - progress * 0.6);
+
+      // Stroke gradient: TaskFlow blue tones
+      ctx.strokeStyle = `rgba(${lerp(9,40,progress)}, ${lerp(76,100,progress)}, ${lerp(178,220,progress)}, ${opacity.toFixed(3)})`;
+      ctx.lineWidth   = Math.max(0.4, 1.2 - progress);
+      ctx.stroke();
+
+      // Advance ring outward
+      ring.r += ring.speed;
+      if (ring.r > MAX_R()) ring.r = 0;
+    });
+
+    requestAnimationFrame(draw);
+  }
+
+  function lerp(a, b, t) { return Math.round(a + (b - a) * t); }
+  draw();
+})();
+
+// ── LOGIN ─────────────────────────────────────────────────────────
+let tasks = [
+  { id:1, nombre:'Rediseño de Homepage',       descripcion:'Actualizar el diseño visual de la página principal con nueva identidad.',       responsable:'Ana García',    fechaLimite:'2025-10-12', estado:'abierta',   adjunto:true  },
+  { id:2, nombre:'Migración de Base de Datos', descripcion:'Migrar la base de datos de MySQL a PostgreSQL sin pérdida de datos.',           responsable:'Carlos Ruiz',   fechaLimite:'2025-10-15', estado:'pendiente', adjunto:true  },
+  { id:3, nombre:'Pruebas de Seguridad',        descripcion:'Auditoría de seguridad del sistema e infraestructura cloud.',                   responsable:'Elena Martínez',fechaLimite:'2025-10-08', estado:'cerrada',   adjunto:false },
+  { id:4, nombre:'Revisión de inventario Q2',   descripcion:'Conteo físico y verificación de stock en todas las zonas del almacén.',         responsable:'Miguel Torres', fechaLimite:'2025-10-20', estado:'abierta',   adjunto:false },
+  { id:5, nombre:'Auditoría mensual',           descripcion:'Revisión financiera y de procesos del mes de octubre.',                         responsable:'Laura Sánchez', fechaLimite:'2025-10-25', estado:'pendiente', adjunto:true  },
+  { id:6, nombre:'Configuración de CI/CD',      descripcion:'Implementar pipeline de integración y entrega continua en GitHub Actions.',     responsable:'Carlos Ruiz',   fechaLimite:'2025-10-18', estado:'cerrada',   adjunto:false },
+  { id:7, nombre:'Documentación de API',        descripcion:'Generar documentación interactiva con Swagger y guías de uso para clientes.',   responsable:'Ana García',    fechaLimite:'2025-10-30', estado:'abierta',   adjunto:true  },
+];
+
+let usuarios = [
+  { id:1, nombre:'Ana García',     email:'ana.garcia@empresa.com',     rol:'usuario', estado:'activo'   },
+  { id:2, nombre:'Carlos Ruiz',    email:'carlos.ruiz@empresa.com',    rol:'usuario', estado:'activo'   },
+  { id:3, nombre:'Elena Martínez', email:'elena.martinez@empresa.com', rol:'admin',   estado:'activo'   },
+  { id:4, nombre:'Miguel Torres',  email:'miguel.torres@empresa.com',  rol:'usuario', estado:'activo'   },
+  { id:5, nombre:'Laura Sánchez',  email:'laura.sanchez@empresa.com',  rol:'usuario', estado:'inactivo' },
+];
+
+let currentPage  = 1;
+const PAGE_SIZE  = 5;
+let taskToDelete = null;
+let nextTaskId   = 8;
+let nextUserId   = 6;
+
+// ── HELPERS ────────────────────────────────────────────────────────
+const AVATAR_COLORS = [
+  {bg:'#B5D4F4',color:'#0C447C'},
+  {bg:'#9FE1CB',color:'#085041'},
+  {bg:'#FAC775',color:'#633806'},
+  {bg:'#F4C0D1',color:'#72243E'},
+  {bg:'#CECBF6',color:'#3C3489'},
+];
+
+function getAvatarColor(name) {
+  let h = 0;
+  for (const c of name) h = (h + c.charCodeAt(0)) % AVATAR_COLORS.length;
+  return AVATAR_COLORS[h];
+}
+
+function getInitials(name) {
+  return name.split(' ').slice(0,2).map(n => n[0]).join('').toUpperCase();
+}
+
+function avatarHTML(name, size = 24) {
+  const c  = getAvatarColor(name);
+  const fs = Math.round(size * 0.42) + 'px';
+  return `<div class="rounded-full flex items-center justify-center font-bold flex-shrink-0"
+               style="width:${size}px;height:${size}px;background:${c.bg};color:${c.color};font-size:${fs};">
+            ${getInitials(name)}
+          </div>`;
+}
+
+function estadoBadge(estado) {
+  const M = {
+    abierta:   {bg:'#E6F1FB', color:'#185FA5', label:'Abierta'},
+    pendiente: {bg:'#FAEEDA', color:'#854F0B', label:'Pendiente'},
+    cerrada:   {bg:'#EAF3DE', color:'#3B6D11', label:'Cerrada'},
+  };
+  const s = M[estado] || M.pendiente;
+  return `<span class="px-2 py-0.5 text-[10px] font-bold rounded-full uppercase tracking-tighter"
+               style="background:${s.bg};color:${s.color};">${s.label}</span>`;
+}
+
+function formatDate(iso) {
+  if (!iso) return '—';
+  const d = new Date(iso + 'T12:00:00');
+  return d.toLocaleDateString('es-PA', {day:'2-digit', month:'short', year:'numeric'});
+}
+
+function pct(val, total) {
+  return total > 0 ? Math.round(val / total * 100) : 0;
+}
+
+// ── KPIs ───────────────────────────────────────────────────────────
+function updateKPIs() {
+  const total     = tasks.length;
+  const abiertas  = tasks.filter(t => t.estado === 'abierta').length;
+  const pendientes= tasks.filter(t => t.estado === 'pendiente').length;
+  const cerradas  = tasks.filter(t => t.estado === 'cerrada').length;
+
+  document.getElementById('kpi-total').textContent      = total;
+  document.getElementById('kpi-abiertas').textContent   = abiertas;
+  document.getElementById('kpi-pendientes').textContent = pendientes;
+  document.getElementById('kpi-cerradas').textContent   = cerradas;
+
+  document.getElementById('bar-abiertas').style.width   = pct(abiertas,   total) + '%';
+  document.getElementById('bar-pendientes').style.width = pct(pendientes, total) + '%';
+  document.getElementById('bar-cerradas').style.width   = pct(cerradas,   total) + '%';
+
+  document.getElementById('pct-abiertas').textContent   = pct(abiertas,   total) + '% del total';
+  document.getElementById('pct-pendientes').textContent = pct(pendientes, total) + '% del total';
+  document.getElementById('pct-cerradas').textContent   = pct(cerradas,   total) + '% del total';
+}
+
+// ── DASHBOARD TABLE ────────────────────────────────────────────────
+function renderDashboardTable(filter = '') {
+  const tbody = document.getElementById('dashboard-tbody');
+  const empty = document.getElementById('dashboard-empty');
+  const f     = filter.toLowerCase();
+  const list  = tasks
+    .filter(t => !f || t.nombre.toLowerCase().includes(f) || t.responsable.toLowerCase().includes(f))
+    .slice(0, 6);
+
+  if (!list.length) {
+    tbody.innerHTML = '';
+    empty.classList.remove('hidden');
+    return;
+  }
+  empty.classList.add('hidden');
+  tbody.innerHTML = list.map(t => `
+    <tr class="hover:bg-surface-container-low/50 transition-colors cursor-pointer"
+        onclick="openDetalle(${t.id})">
+      <td class="px-6 py-4">
+        <div class="flex items-center gap-3">
+          <span class="w-2 h-2 rounded-full flex-shrink-0"
+                style="background:${t.estado==='abierta'?'#378ADD':t.estado==='pendiente'?'#BA7517':'#639922'};"></span>
+          <span class="text-sm font-medium text-on-surface hover:text-primary hover:underline">${t.nombre}</span>
+        </div>
+      </td>
+      <td class="px-6 py-4">
+        <div class="flex items-center gap-2">
+          ${avatarHTML(t.responsable)}
+          <span class="text-xs text-on-surface-variant">${t.responsable}</span>
+        </div>
+      </td>
+      <td class="px-6 py-4 text-xs text-on-surface-variant">${formatDate(t.fechaLimite)}</td>
+      <td class="px-6 py-4">${estadoBadge(t.estado)}</td>
+      <td class="px-6 py-4 text-on-surface-variant text-center">
+        ${t.adjunto ? '<span class="material-symbols-outlined text-base" title="Tiene adjunto">attachment</span>' : ''}
+      </td>
+    </tr>`).join('');
+}
+
+// ── TAREAS TABLE ───────────────────────────────────────────────────
+function getFiltered() {
+  const s  = (document.getElementById('tareas-search')?.value  || '').toLowerCase();
+  const es = (document.getElementById('filter-estado')?.value  || '');
+  const us = (document.getElementById('filter-usuario')?.value || '');
+  return tasks.filter(t =>
+    (!s  || t.nombre.toLowerCase().includes(s) || t.responsable.toLowerCase().includes(s)) &&
+    (!es || t.estado     === es) &&
+    (!us || t.responsable === us)
+  );
+}
+
+function renderTareasTable() {
+  const filtered   = getFiltered();
+  const tbody      = document.getElementById('tareas-tbody');
+  const empty      = document.getElementById('tareas-empty');
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+
+  if (currentPage > totalPages) currentPage = totalPages;
+
+  const page = filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+
+  document.getElementById('tareas-count').textContent    = `Mostrando ${page.length} de ${filtered.length} tareas`;
+  document.getElementById('page-indicator').textContent  = `Página ${currentPage} de ${totalPages}`;
+  document.getElementById('btn-prev').disabled           = currentPage <= 1;
+  document.getElementById('btn-next').disabled           = currentPage >= totalPages;
+
+  if (!page.length) {
+    tbody.innerHTML = '';
+    empty.classList.remove('hidden');
+    return;
+  }
+  empty.classList.add('hidden');
+  tbody.innerHTML = page.map(t => `
+    <tr class="hover:bg-surface-container-low/50 transition-colors cursor-pointer"
+        onclick="openDetalle(${t.id})">
+      <td class="px-6 py-4">
+        <div class="flex items-center gap-3">
+          <span class="w-2 h-2 rounded-full flex-shrink-0"
+                style="background:${t.estado==='abierta'?'#378ADD':t.estado==='pendiente'?'#BA7517':'#639922'};"></span>
+          <div>
+            <div class="text-sm font-medium text-on-surface hover:text-primary">${t.nombre}</div>
+            <div class="text-xs text-on-surface-variant truncate max-w-[260px]">${t.descripcion}</div>
+          </div>
+        </div>
+      </td>
+      <td class="px-6 py-4">
+        <div class="flex items-center gap-2">
+          ${avatarHTML(t.responsable)}
+          <span class="text-xs text-on-surface-variant">${t.responsable}</span>
+        </div>
+      </td>
+      <td class="px-6 py-4 text-xs text-on-surface-variant">${formatDate(t.fechaLimite)}</td>
+      <td class="px-6 py-4">${estadoBadge(t.estado)}</td>
+      <td class="px-6 py-4 text-center text-on-surface-variant">
+        ${t.adjunto ? '<span class="material-symbols-outlined text-base">attachment</span>' : '—'}
+      </td>
+      <td class="px-6 py-4" onclick="event.stopPropagation()">
+        <div class="flex gap-1">
+          <button onclick="openDetalle(${t.id})" title="Ver detalle"
+                  class="p-1.5 rounded-lg text-on-surface-variant hover:text-primary hover:bg-surface-container-high transition-colors">
+            <span class="material-symbols-outlined text-base">open_in_new</span>
+          </button>
+          <button onclick="pedirEliminar(${t.id})" title="Eliminar tarea"
+                  class="p-1.5 rounded-lg text-on-surface-variant hover:text-error hover:bg-error-container transition-colors">
+            <span class="material-symbols-outlined text-base">delete</span>
+          </button>
+        </div>
+      </td>
+    </tr>`).join('');
+}
+
+function changePage(dir) {
+  const total = Math.max(1, Math.ceil(getFiltered().length / PAGE_SIZE));
+  currentPage = Math.min(total, Math.max(1, currentPage + dir));
+  renderTareasTable();
+}
+
+function populateFilters() {
+  const sel   = document.getElementById('filter-usuario');
+  const names = [...new Set(tasks.map(t => t.responsable))].sort();
+  sel.innerHTML = '<option value="">Todos los usuarios</option>' +
+    names.map(n => `<option value="${n}">${n}</option>`).join('');
+}
+
+function populateResponsableSelect() {
+  const sel = document.getElementById('nt-responsable');
+  if (!sel) return;
+  sel.innerHTML = '<option value="">Seleccionar...</option>' +
+    usuarios.map(u => `<option value="${u.nombre}">${u.nombre}</option>`).join('');
+}
+
+// ── USUARIOS TABLE ──────────────────────────────────────────────────
+function renderUsuariosTable() {
+  const tc = name => tasks.filter(t => t.responsable === name).length;
+  document.getElementById('usuarios-tbody').innerHTML = usuarios.map(u => `
+    <tr class="hover:bg-surface-container-low/50 transition-colors">
+      <td class="px-6 py-4">
+        <div class="flex items-center gap-3">
+          ${avatarHTML(u.nombre, 32)}
+          <div class="text-sm font-medium text-on-surface">${u.nombre}</div>
+        </div>
+      </td>
+      <td class="px-6 py-4 text-xs text-on-surface-variant">${u.email}</td>
+      <td class="px-6 py-4">
+        <span class="px-2 py-0.5 text-[10px] font-bold rounded-full uppercase tracking-tighter"
+              style="${u.rol==='admin'?'background:#B5D4F4;color:#0C447C;':'background:#E3E2E3;color:#434653;'}">
+          ${u.rol === 'admin' ? 'Administrador' : 'Usuario'}
+        </span>
+      </td>
+      <td class="px-6 py-4 text-sm font-medium text-on-surface">${tc(u.nombre)}</td>
+      <td class="px-6 py-4">
+        <span class="px-2 py-0.5 text-[10px] font-bold rounded-full uppercase tracking-tighter"
+              style="${u.estado==='activo'?'background:#EAF3DE;color:#3B6D11;':'background:#FCEBEB;color:#791F1F;'}">
+          ${u.estado}
+        </span>
+      </td>
+      <td class="px-6 py-4">
+        <button onclick="toggleUsuario(${u.id})" title="${u.estado==='activo'?'Desactivar':'Activar'}"
+                class="p-1.5 rounded-lg text-on-surface-variant hover:bg-surface-container-high transition-colors">
+          <span class="material-symbols-outlined text-base">${u.estado==='activo'?'person_off':'person_add'}</span>
+        </button>
+      </td>
+    </tr>`).join('');
+}
+
+function toggleUsuario(id) {
+  const u = usuarios.find(u => u.id === id);
+  if (u) { u.estado = u.estado === 'activo' ? 'inactivo' : 'activo'; renderUsuariosTable(); }
+}
+
+// ── REPORTES ───────────────────────────────────────────────────────
+function renderReportes() {
+  const total = tasks.length;
+  const estados = [
+    { label:'Abiertas',   count: tasks.filter(t=>t.estado==='abierta').length,   color:'#378ADD' },
+    { label:'Pendientes', count: tasks.filter(t=>t.estado==='pendiente').length, color:'#BA7517' },
+    { label:'Cerradas',   count: tasks.filter(t=>t.estado==='cerrada').length,   color:'#639922' },
+  ];
+  document.getElementById('reporte-estados').innerHTML = estados.map(e => `
+    <div>
+      <div class="flex justify-between text-sm mb-1">
+        <span class="text-on-surface font-medium">${e.label}</span>
+        <span class="text-on-surface-variant">${e.count} / ${total}</span>
+      </div>
+      <div class="w-full bg-surface-container-high rounded-full h-3">
+        <div class="h-3 rounded-full transition-all duration-700"
+             style="width:${pct(e.count,total)}%;background:${e.color};"></div>
+      </div>
+      <span class="text-[10px] text-on-surface-variant mt-0.5 block">${pct(e.count,total)}%</span>
+    </div>`).join('');
+
+  const byUser = usuarios.map(u => ({
+    nombre: u.nombre,
+    count:  tasks.filter(t => t.responsable === u.nombre).length
+  })).sort((a,b) => b.count - a.count);
+  const maxC = Math.max(...byUser.map(u => u.count), 1);
+
+  document.getElementById('reporte-usuarios').innerHTML = byUser.map(u => `
+    <div>
+      <div class="flex justify-between text-sm mb-1">
+        <div class="flex items-center gap-2">${avatarHTML(u.nombre)}<span class="text-on-surface">${u.nombre}</span></div>
+        <span class="text-on-surface-variant">${u.count} tareas</span>
+      </div>
+      <div class="w-full bg-surface-container-high rounded-full h-2.5">
+        <div class="h-2.5 rounded-full transition-all duration-700"
+             style="width:${pct(u.count,maxC)}%;background:#378ADD;"></div>
+      </div>
+    </div>`).join('');
+}
+
+// ── NAVEGACIÓN ────────────────────────────────────────────────────
+const PAGE_TITLES = {
+  dashboard:     'Dashboard',
+  tareas:        'Tareas',
+  usuarios:      'Usuarios',
+  reportes:      'Reportes',
+  configuracion: 'Configuración',
+};
+
+function navigate(section, linkEl) {
+  document.querySelectorAll('.section-page').forEach(s => s.classList.remove('active'));
+  document.getElementById('section-' + section).classList.add('active');
+  document.getElementById('page-title').textContent = PAGE_TITLES[section];
+
+  document.querySelectorAll('.nav-link').forEach(l => {
+    l.classList.remove('active-link');
+    l.classList.add('inactive-link');
+  });
+  const active = linkEl || document.querySelector(`[data-section="${section}"]`);
+  if (active) { active.classList.remove('inactive-link'); active.classList.add('active-link'); }
+
+  if (section === 'tareas')    { populateFilters(); renderTareasTable(); }
+  if (section === 'usuarios')  renderUsuariosTable();
+  if (section === 'reportes')  renderReportes();
+  closeSidebar();
+}
+
+// Estilos de nav-link (Tailwind no puede hacerlo dinámicamente en runtime con clases arbitrarias)
+const styleEl = document.createElement('style');
+styleEl.textContent = `
+  .active-link   { background:rgba(51,102,204,0.15); color:#094cb2; }
+  .inactive-link { color:#434653; }
+  .inactive-link:hover { background:#e3e2e3; }
+`;
+document.head.appendChild(styleEl);
+
+// ── MODALES ───────────────────────────────────────────────────────
+function openModal(id) {
+  document.getElementById(id).classList.add('open');
+  if (id === 'modal-nueva-tarea') {
+    populateResponsableSelect();
+    document.getElementById('nt-fecha').min = new Date().toISOString().split('T')[0];
+  }
+}
+function closeModal(id) {
+  document.getElementById(id).classList.remove('open');
+}
+function closeOnOverlay(e, id) {
+  if (e.target.id === id) closeModal(id);
+}
+
+// ── DETALLE DE TAREA ──────────────────────────────────────────────
+function openDetalle(id) {
+  const t = tasks.find(t => t.id === id);
+  if (!t) return;
+  window._detalleId = id;
+  if (!t.adjuntos)   t.adjuntos   = [];
+  if (!t.comentarios) t.comentarios = [
+    { autor:'Sistema', texto:'Tarea creada y asignada.', hora:'Hace 3 días' }
+  ];
+  if (!t.historial)  t.historial  = [
+    { texto:`Tarea creada y asignada a ${t.responsable}`, hora:'Hace 3 días' }
+  ];
+  if (!t.fechaCreacion) t.fechaCreacion = new Date().toISOString().split('T')[0];
+
+  // Rellenar campos
+  document.getElementById('dt-titulo').textContent      = t.nombre;
+  document.getElementById('dt-descripcion').textContent = t.descripcion;
+  document.getElementById('dt-fecha-creacion').textContent = formatDate(t.fechaCreacion);
+  document.getElementById('dt-fecha-limite').value      = t.fechaLimite;
+
+  // Estado pill
+  document.getElementById('dt-estado-pill').innerHTML = estadoBadge(t.estado);
+
+  // Botones de estado activo
+  document.querySelectorAll('.btn-estado').forEach(btn => {
+    const est = btn.dataset.est;
+    const M = {
+      abierta:   {bg:'#E6F1FB', color:'#185FA5'},
+      pendiente: {bg:'#FAEEDA', color:'#854F0B'},
+      cerrada:   {bg:'#EAF3DE', color:'#3B6D11'},
+    };
+    if (est === t.estado) {
+      btn.style.background = M[est].bg;
+      btn.style.color      = M[est].color;
+      btn.style.fontWeight = '700';
+    } else {
+      btn.style.background = 'transparent';
+      btn.style.color      = '#434653';
+      btn.style.fontWeight = '500';
+    }
+  });
+
+  // Responsable
+  const rc = getAvatarColor(t.responsable);
+  document.getElementById('dt-responsable-info').innerHTML =
+    `${avatarHTML(t.responsable, 32)}
+     <div>
+       <div class="text-sm font-medium text-on-surface">${t.responsable}</div>
+       <div class="text-xs text-on-surface-variant">Responsable</div>
+     </div>`;
+
+  const sel = document.getElementById('dt-responsable-select');
+  sel.innerHTML = usuarios.map(u =>
+    `<option value="${u.nombre}" ${u.nombre===t.responsable?'selected':''}>${u.nombre}</option>`
+  ).join('');
+
+  // Adjuntos
+  renderAdjuntosDetalle(t);
+
+  // Comentarios
+  renderComentariosDetalle(t);
+
+  // Historial
+  document.getElementById('dt-historial').innerHTML = t.historial.map(h =>
+    `<div class="flex gap-2 items-start">
+       <span class="material-symbols-outlined text-sm mt-0.5 flex-shrink-0" style="color:#737784;">schedule</span>
+       <div><span class="text-on-surface">${h.texto}</span><br/><span class="opacity-60">${h.hora}</span></div>
+     </div>`
+  ).join('');
+
+  openModal('modal-detalle');
+}
+
+function renderAdjuntosDetalle(t) {
+  const lista = document.getElementById('dt-adjuntos-lista');
+  if (!t.adjuntos || !t.adjuntos.length) {
+    lista.innerHTML = '<p class="text-xs text-on-surface-variant opacity-60">Sin adjuntos todavía.</p>';
+    return;
+  }
+  lista.innerHTML = t.adjuntos.map((a, i) =>
+    `<div class="flex items-center gap-2 bg-surface-container-high rounded-lg px-3 py-2 text-xs">
+       <span class="material-symbols-outlined text-base text-on-surface-variant">${a.isEmail?'mail':'description'}</span>
+       <span class="flex-1 truncate text-on-surface font-medium">${a.name}</span>
+       <span class="text-on-surface-variant">${a.size}</span>
+       <button onclick="eliminarAdjunto(${i})" class="text-on-surface-variant hover:text-error transition-colors" title="Eliminar adjunto">
+         <span class="material-symbols-outlined text-sm">close</span>
+       </button>
+     </div>`
+  ).join('');
+}
+
+function renderComentariosDetalle(t) {
+  document.getElementById('dt-comentarios').innerHTML = t.comentarios.map(c =>
+    `<div class="flex gap-3">
+       <div class="w-7 h-7 rounded-full flex items-center justify-center text-[10px] font-bold flex-shrink-0"
+            style="background:#B5D4F4;color:#0C447C;">${getInitials(c.autor)}</div>
+       <div class="flex-1">
+         <div class="text-xs font-semibold text-on-surface">${c.autor}
+           <span class="font-normal text-on-surface-variant ml-1">${c.hora}</span>
+         </div>
+         <div class="text-sm text-on-surface mt-0.5">${c.texto}</div>
+       </div>
+     </div>`
+  ).join('');
+}
+
+function setEstadoDetalle(nuevoEstado) {
+  const t = tasks.find(t => t.id === window._detalleId);
+  if (!t || t.estado === nuevoEstado) return;
+  const prev = t.estado;
+  t.estado = nuevoEstado;
+  t.historial.unshift({ texto:`Estado cambiado de "${prev}" a "${nuevoEstado}"`, hora:'Ahora' });
+  openDetalle(t.id); // re-render detalle
+  updateKPIs();
+  renderDashboardTable();
+  if (document.getElementById('section-tareas').classList.contains('active')) renderTareasTable();
+  showToast(`Estado cambiado a "${nuevoEstado}"`, 'info');
+}
+
+function reasignarTarea(nombre) {
+  const t = tasks.find(t => t.id === window._detalleId);
+  if (!t || t.responsable === nombre) return;
+  t.historial.unshift({ texto:`Reasignada de ${t.responsable} a ${nombre}`, hora:'Ahora' });
+  t.responsable = nombre;
+  const rc = getAvatarColor(t.responsable);
+  document.getElementById('dt-responsable-info').innerHTML =
+    `${avatarHTML(t.responsable, 32)}
+     <div>
+       <div class="text-sm font-medium text-on-surface">${t.responsable}</div>
+       <div class="text-xs text-on-surface-variant">Responsable</div>
+     </div>`;
+  document.getElementById('dt-historial').innerHTML = t.historial.map(h =>
+    `<div class="flex gap-2 items-start">
+       <span class="material-symbols-outlined text-sm mt-0.5 flex-shrink-0" style="color:#737784;">schedule</span>
+       <div><span class="text-on-surface">${h.texto}</span><br/><span class="opacity-60">${h.hora}</span></div>
+     </div>`
+  ).join('');
+  updateKPIs();
+  renderDashboardTable();
+  showToast(`Tarea reasignada a ${nombre}`, 'info');
+}
+
+function actualizarFecha(val) {
+  const t = tasks.find(t => t.id === window._detalleId);
+  if (!t) return;
+  t.historial.unshift({ texto:`Fecha límite actualizada a ${formatDate(val)}`, hora:'Ahora' });
+  t.fechaLimite = val;
+  showToast('Fecha límite actualizada', 'success');
+}
+
+function agregarComentario() {
+  const input = document.getElementById('dt-comentario-input');
+  const texto = input.value.trim();
+  if (!texto) return;
+  const t = tasks.find(t => t.id === window._detalleId);
+  if (!t) return;
+  const now = new Date().toLocaleTimeString('es-PA', {hour:'2-digit', minute:'2-digit'});
+  t.comentarios.push({ autor:'Admin User', texto, hora:`Hoy ${now}` });
+  renderComentariosDetalle(t);
+  input.value = '';
+  // Scroll al último comentario
+  const box = document.getElementById('dt-comentarios');
+  box.scrollTop = box.scrollHeight;
+}
+
+function adjuntarEnDetalle(e) {
+  const t = tasks.find(t => t.id === window._detalleId);
+  if (!t) return;
+  if (!t.adjuntos) t.adjuntos = [];
+  Array.from(e.target.files).forEach(f => {
+    t.adjuntos.push({
+      name:    f.name,
+      size:    (f.size/1024).toFixed(1) + ' KB',
+      isEmail: f.name.endsWith('.eml') || f.name.endsWith('.msg')
+    });
+  });
+  t.adjunto = t.adjuntos.length > 0;
+  renderAdjuntosDetalle(t);
+  showToast(`${e.target.files.length} archivo(s) adjuntado(s)`, 'success');
+}
+
+function eliminarAdjunto(idx) {
+  const t = tasks.find(t => t.id === window._detalleId);
+  if (!t) return;
+  t.adjuntos.splice(idx, 1);
+  t.adjunto = t.adjuntos.length > 0;
+  renderAdjuntosDetalle(t);
+}
+
+// ── DETALLE DE TAREA ──────────────────────────────────────────────
+function submitNuevaTarea(e) {
+  e.preventDefault();
+  const titulo      = document.getElementById('nt-titulo').value.trim();
+  const descripcion = document.getElementById('nt-descripcion').value.trim();
+  const responsable = document.getElementById('nt-responsable').value;
+  const estado      = document.getElementById('nt-estado').value;
+  const fecha       = document.getElementById('nt-fecha').value;
+  if (!titulo || !responsable || !fecha) return;
+
+  tasks.unshift({ id: nextTaskId++, nombre: titulo,
+    descripcion: descripcion || 'Sin descripción adicional.',
+    responsable, fechaLimite: fecha, estado, adjunto: false });
+
+  updateKPIs();
+  renderDashboardTable();
+  populateFilters();
+  closeModal('modal-nueva-tarea');
+  e.target.reset();
+  document.getElementById('adjuntos-list').innerHTML = '';
+  showToast('Tarea creada correctamente', 'success');
+}
+
+function cycleEstado(id) {
+  const t = tasks.find(t => t.id === id);
+  if (!t) return;
+  const ciclo = ['abierta','pendiente','cerrada'];
+  t.estado = ciclo[(ciclo.indexOf(t.estado) + 1) % ciclo.length];
+  updateKPIs();
+  renderTareasTable();
+  renderDashboardTable();
+  showToast(`Estado cambiado a "${t.estado}"`, 'info');
+}
+
+function pedirEliminar(id) {
+  taskToDelete = id;
+  const t = tasks.find(t => t.id === id);
+  document.getElementById('eliminar-nombre').textContent = t ? t.nombre : '';
+  openModal('modal-eliminar');
+}
+
+function confirmEliminar() {
+  tasks = tasks.filter(t => t.id !== taskToDelete);
+  taskToDelete = null;
+  updateKPIs();
+  renderDashboardTable();
+  renderTareasTable();
+  populateFilters();
+  closeModal('modal-eliminar');
+  showToast('Tarea eliminada correctamente', 'danger');
+}
+
+// ── USUARIOS CRUD ─────────────────────────────────────────────────
+function submitNuevoUsuario(e) {
+  e.preventDefault();
+  const nombre = document.getElementById('nu-nombre').value.trim();
+  const email  = document.getElementById('nu-email').value.trim();
+  const rol    = document.getElementById('nu-rol').value;
+  const estado = document.getElementById('nu-estado').value;
+  usuarios.push({ id: nextUserId++, nombre, email, rol, estado });
+  renderUsuariosTable();
+  populateFilters();
+  populateResponsableSelect();
+  closeModal('modal-nuevo-usuario');
+  e.target.reset();
+  showToast('Usuario creado correctamente', 'success');
+}
+
+// ── ADJUNTOS ──────────────────────────────────────────────────────
+function handleAdjunto(e) {
+  const list = document.getElementById('adjuntos-list');
+  Array.from(e.target.files).forEach(f => {
+    const isEmail = f.name.endsWith('.eml') || f.name.endsWith('.msg');
+    const div = document.createElement('div');
+    div.className = 'flex items-center gap-2 text-xs text-on-surface-variant bg-surface-container-high rounded-lg px-3 py-2';
+    div.innerHTML = `<span class="material-symbols-outlined text-base">${isEmail ? 'mail' : 'description'}</span>
+                     <span class="flex-1 truncate font-medium text-on-surface">${f.name}</span>
+                     <span>${(f.size/1024).toFixed(1)} KB</span>`;
+    list.appendChild(div);
+  });
+}
+
+// ── DARK MODE ──────────────────────────────────────────────────────
+function toggleDarkMode() {
+  const isDark = document.documentElement.classList.toggle('dark');
+  localStorage.setItem('tf-dark', isDark);
+  document.getElementById('dark-icon').textContent = isDark ? 'light_mode' : 'dark_mode';
+}
+
+function initDarkMode() {
+  if (localStorage.getItem('tf-dark') === 'true') {
+    document.documentElement.classList.add('dark');
+    document.getElementById('dark-icon').textContent = 'light_mode';
+  }
+}
+
+// ── SIDEBAR MOBILE ─────────────────────────────────────────────────
+function toggleSidebar() { document.body.classList.toggle('sidebar-open'); }
+function closeSidebar()   { document.body.classList.remove('sidebar-open'); }
+
+// ── TOAST ──────────────────────────────────────────────────────────
+function showToast(msg, type = 'success') {
+  const C = {
+    success: { bg:'#EAF3DE', color:'#3B6D11', icon:'check_circle'  },
+    danger:  { bg:'#FCEBEB', color:'#791F1F', icon:'cancel'         },
+    info:    { bg:'#E6F1FB', color:'#0C447C', icon:'info'           },
+  };
+  const c = C[type] || C.info;
+  const t = document.createElement('div');
+  t.style.cssText = `position:fixed;bottom:1.5rem;right:1.5rem;z-index:9999;
+    display:flex;align-items:center;gap:10px;
+    padding:12px 20px;border-radius:14px;
+    background:${c.bg};color:${c.color};
+    font-size:14px;font-weight:500;
+    box-shadow:0 4px 20px rgba(0,0,0,.12);
+    transition:opacity .3s;`;
+  t.innerHTML = `<span class="material-symbols-outlined" style="font-size:18px;font-variation-settings:'FILL' 1;">${c.icon}</span>${msg}`;
+  document.body.appendChild(t);
+  setTimeout(() => { t.style.opacity = '0'; setTimeout(() => t.remove(), 300); }, 2800);
+}
+
+// ── INIT ───────────────────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', () => {
+  initDarkMode();
+  updateKPIs();
+  renderDashboardTable();
+});
+</script>
+</body>
+</html>
